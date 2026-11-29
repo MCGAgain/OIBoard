@@ -1,5 +1,6 @@
 package com.oiboard.app.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -10,22 +11,32 @@ import com.oiboard.app.data.model.AccountItemDto
 import com.oiboard.app.data.model.AddAccountRequest
 import com.oiboard.app.data.model.ApiResult
 import com.oiboard.app.data.model.ChangePasswordRequest
-import com.oiboard.app.data.model.SettingsUpdateRequest
 import com.oiboard.app.data.model.UpdateAccountRequest
 import com.oiboard.app.data.model.VerifyAccountRequest
 import com.oiboard.app.data.model.VerifyAccountResponse
 import com.oiboard.app.data.repository.SettingsRepository
+import com.oiboard.app.notification.NotificationConfig
+import com.oiboard.app.notification.NotificationPrefsStore
+import com.oiboard.app.notification.NotificationSyncCoordinator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 data class SettingsUiState(
     val isLoading: Boolean = false,
     val accounts: List<AccountItemDto> = emptyList(),
     val httpProxy: String = "",
     val isAnimationEnabled: Boolean = true,
+    val notificationConfig: NotificationConfig = NotificationConfig(),
+    val isTestingNotification: Boolean = false,
     // 弹窗状态
     val pendingDeleteAccount: AccountItemDto? = null,
     val pendingSetPrimary: AccountItemDto? = null,
@@ -39,21 +50,28 @@ data class SettingsUiState(
 
 class SettingsViewModel(
     private val repository: SettingsRepository,
-    private val prefs: UserPreferencesRepository
+    private val prefs: UserPreferencesRepository,
+    appContext: Context
 ) : ViewModel() {
 
+    private val appContext: Context = appContext.applicationContext
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    private val notificationOpMutex = Mutex()
+
+    @Volatile
+    private var hasLocalNotificationEdit = false
 
     companion object {
         fun provideFactory(
             repository: SettingsRepository,
-            prefs: UserPreferencesRepository
+            prefs: UserPreferencesRepository,
+            appContext: Context
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return SettingsViewModel(repository, prefs) as T
+                    return SettingsViewModel(repository, prefs, appContext.applicationContext) as T
                 }
             }
     }
@@ -61,6 +79,118 @@ class SettingsViewModel(
     init {
         loadData()
         observeAnimationPreference()
+        loadNotificationConfig()
+    }
+
+    private fun loadNotificationConfig() {
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                notificationOpMutex.withLock {
+                    NotificationPrefsStore(appContext).loadConfig()
+                }
+            }
+            _uiState.update { state ->
+                if (hasLocalNotificationEdit) state else state.copy(notificationConfig = loaded)
+            }
+        }
+    }
+
+    fun updateNotificationConfig(transform: (NotificationConfig) -> NotificationConfig) {
+        hasLocalNotificationEdit = true
+        _uiState.update { state ->
+            state.copy(notificationConfig = transform(state.notificationConfig))
+        }
+
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                notificationOpMutex.withLock {
+                    val latestConfig = _uiState.value.notificationConfig
+                    val store = NotificationPrefsStore(appContext)
+                    if (latestConfig.masterEnabled && store.getNotifyToken().isNullOrBlank()) {
+                        store.saveConfig(latestConfig)
+                        if (ensureNotifyTokenIfLoggedIn()) {
+                            return@withLock
+                        }
+                    }
+                    NotificationSyncCoordinator.onConfigUpdated(appContext, latestConfig)
+                }
+            }
+        }
+    }
+
+    fun refreshNotificationSchedules() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                notificationOpMutex.withLock {
+                    val store = NotificationPrefsStore(appContext)
+                    if (store.getNotifyToken().isNullOrBlank()) {
+                        if (ensureNotifyTokenIfLoggedIn()) {
+                            return@withLock
+                        }
+                    }
+                    NotificationSyncCoordinator.restoreSchedulesFromCache(appContext)
+                }
+            }
+        }
+    }
+
+    fun testContestNotification() {
+        runNotificationTest {
+            NotificationSyncCoordinator.triggerTestContestNotification(appContext)
+        }
+    }
+
+    fun testMistakeNotification() {
+        runNotificationTest {
+            NotificationSyncCoordinator.triggerTestMistakeNotification(appContext)
+        }
+    }
+
+    private fun runNotificationTest(block: suspend () -> String) {
+        if (_uiState.value.isTestingNotification) return
+        _uiState.update { it.copy(isTestingNotification = true) }
+
+        viewModelScope.launch {
+            val message = try {
+                withContext(Dispatchers.IO) {
+                    notificationOpMutex.withLock {
+                        val store = NotificationPrefsStore(appContext)
+                        if (store.getNotifyToken().isNullOrBlank()) {
+                            ensureNotifyTokenIfLoggedIn()
+                        }
+                        block()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "测试通知发送失败：${e.message ?: "未知错误"}"
+            }
+            _uiState.update {
+                it.copy(
+                    isTestingNotification = false,
+                    actionMessage = message
+                )
+            }
+        }
+    }
+
+    private suspend fun ensureNotifyTokenIfLoggedIn(): Boolean {
+        val sessionToken = prefs.currentToken ?: prefs.getOrRestoreToken()
+        val serverUrl = prefs.serverUrlFlow.first()
+        if (sessionToken.isNullOrBlank() || serverUrl.isBlank()) {
+            return false
+        }
+        NotificationSyncCoordinator.onLoggedInOrAppOpened(
+            context = appContext,
+            serverUrl = serverUrl,
+            sessionToken = sessionToken
+        )
+        return true
+    }
+
+    fun showActionMessage(message: String) {
+        _uiState.update { it.copy(actionMessage = message) }
     }
 
     private fun observeAnimationPreference() {

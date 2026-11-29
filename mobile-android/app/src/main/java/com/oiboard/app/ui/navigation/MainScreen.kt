@@ -465,7 +465,11 @@ fun MainScreen(
                             Screen.Settings.route -> {
                                 if (settingsRepository != null && userPreferencesRepository != null) {
                                     val settingsViewModel: SettingsViewModel = viewModel(
-                                        factory = SettingsViewModel.provideFactory(settingsRepository, userPreferencesRepository)
+                                        factory = SettingsViewModel.provideFactory(
+                                            repository = settingsRepository,
+                                            prefs = userPreferencesRepository,
+                                            appContext = context
+                                        )
                                     )
                                     SettingsScreen(
                                         viewModel = settingsViewModel,

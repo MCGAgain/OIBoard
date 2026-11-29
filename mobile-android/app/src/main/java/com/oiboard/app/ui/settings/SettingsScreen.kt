@@ -410,7 +410,18 @@ fun SettingsScreen(
                 }
             }
 
-            // 三、安全与密码卡片
+            // 三、消息通知卡片
+            NotificationSettingsCard(
+                config = uiState.notificationConfig,
+                isTestingNotification = uiState.isTestingNotification,
+                onUpdateConfig = viewModel::updateNotificationConfig,
+                onRefreshSchedules = viewModel::refreshNotificationSchedules,
+                onTestContestNotification = viewModel::testContestNotification,
+                onTestMistakeNotification = viewModel::testMistakeNotification,
+                onShowMessage = viewModel::showActionMessage
+            )
+
+            // 四、安全与密码卡片
             TactileGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 20.dp
