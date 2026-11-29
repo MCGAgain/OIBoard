@@ -313,12 +313,6 @@ fun NotificationSettingsCard(
     val greenColor = if (isDark) Color(0xFF39D353) else Color(0xFF15803D)
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
-    val masterSubtitle = when {
-        !hasNotificationPerm -> "需开启系统通知权限后方可接收提醒"
-        !config.masterEnabled -> "已暂停所有比赛与错题定时通知"
-        else -> "按日程轻量唤醒投递，零常驻后台"
-    }
-
     val mistakeSlots = listOf(
         MistakeSlotSpec(
             label = "上午",
@@ -378,16 +372,14 @@ fun NotificationSettingsCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(1.dp))
-                        Text(
-                            text = masterSubtitle,
-                            fontSize = 11.sp,
-                            color = if (!hasNotificationPerm) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
+                        if (!hasNotificationPerm) {
+                            Spacer(modifier = Modifier.height(1.dp))
+                            Text(
+                                text = "未授权通知权限",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
 
@@ -399,7 +391,7 @@ fun NotificationSettingsCard(
                 )
             }
 
-            // 1. 比赛开赛前 6 小时提醒
+            // 1. 比赛提醒
             TactileRecessedWell(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -426,19 +418,12 @@ fun NotificationSettingsCard(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Column {
-                                Text(
-                                    text = "比赛开赛前 6 小时提醒",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "提前 6 小时通知所选平台的近期比赛",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = "比赛提醒 · 赛前 6 小时",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
@@ -505,7 +490,7 @@ fun NotificationSettingsCard(
 
                     if (isContestControlsEnabled && config.contestPlatforms.isEmpty()) {
                         Text(
-                            text = "未选择任何平台，比赛提醒暂不触发",
+                            text = "请选择至少一个平台",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -513,7 +498,7 @@ fun NotificationSettingsCard(
                 }
             }
 
-            // 2. 每日错题提醒
+            // 2. 错题提醒
             TactileRecessedWell(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -535,7 +520,7 @@ fun NotificationSettingsCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "每日错题提醒",
+                            text = "错题提醒",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -543,8 +528,7 @@ fun NotificationSettingsCard(
                     }
 
                     NotificationToggleRow(
-                        title = "今日到期错题",
-                        subtitle = "提醒今日到期但尚未完成复习的错题数量",
+                        title = "今日到期",
                         checked = config.mistakeDueTodayEnabled,
                         enabled = isMasterChecked,
                         onCheckedChange = { checked ->
@@ -553,8 +537,7 @@ fun NotificationSettingsCard(
                     )
 
                     NotificationToggleRow(
-                        title = "未来 3 天错题安排",
-                        subtitle = "提前预告未来 3 天内待复习错题负荷",
+                        title = "3 天内到期",
                         checked = config.mistakeThreeDaysEnabled,
                         enabled = isMasterChecked,
                         onCheckedChange = { checked ->
@@ -564,7 +547,7 @@ fun NotificationSettingsCard(
 
                     if (isMasterChecked && !anyMistakeContentEnabled) {
                         Text(
-                            text = "请至少开启一项错题提醒内容，定时时段才会生效",
+                            text = "至少开启一项",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -573,7 +556,7 @@ fun NotificationSettingsCard(
                     HorizontalDivider(color = dividerColor)
 
                     Text(
-                        text = "每日提醒时段（点击时间胶囊修改）",
+                        text = "推送时段",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -596,7 +579,7 @@ fun NotificationSettingsCard(
                 }
             }
 
-            // 3. 小米 HyperOS 权限自检区
+            // 3. 系统权限
             TactileRecessedWell(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 14.dp
@@ -616,7 +599,7 @@ fun NotificationSettingsCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "系统权限自检（HyperOS 推荐配置）",
+                            text = "系统权限",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -631,11 +614,6 @@ fun NotificationSettingsCard(
                     PermissionCheckRow(
                         icon = Icons.Outlined.Notifications,
                         title = "通知权限",
-                        subtitle = if (hasNotificationPerm) {
-                            "已授权 · 建议在系统页内开启「悬浮通知」与「锁屏通知」"
-                        } else {
-                            "点击前往系统设置开启通知，并勾选「悬浮通知」与「锁屏通知」"
-                        },
                         statusText = if (hasNotificationPerm) "已开启" else "未授权",
                         statusColor = if (hasNotificationPerm) greenColor else MaterialTheme.colorScheme.error,
                         statusContainerColor = if (hasNotificationPerm) {
@@ -653,13 +631,8 @@ fun NotificationSettingsCard(
 
                     PermissionCheckRow(
                         icon = Icons.Outlined.Timer,
-                        title = "精确触发权限",
-                        subtitle = if (canExactAlarm) {
-                            "已允许按设定时刻精准触发本地定时通知"
-                        } else {
-                            "未开启时系统可能延迟投递定时通知，点击前往授权精准触发"
-                        },
-                        statusText = if (canExactAlarm) "已授权" else "建议开启",
+                        title = "精确触发",
+                        statusText = if (canExactAlarm) "已授权" else "未授权",
                         statusColor = if (canExactAlarm) greenColor else accentAmber,
                         statusContainerColor = if (canExactAlarm) {
                             greenColor.copy(alpha = 0.14f)
@@ -676,13 +649,8 @@ fun NotificationSettingsCard(
 
                     PermissionCheckRow(
                         icon = Icons.Outlined.BatteryChargingFull,
-                        title = "电池策略无限制",
-                        subtitle = if (isBatteryUnrestricted) {
-                            "已忽略电池优化，息屏待机后仍可按时投递通知"
-                        } else {
-                            "建议在省电策略中设为「无限制」，避免 HyperOS 冻结后台唤醒"
-                        },
-                        statusText = if (isBatteryUnrestricted) "无限制" else "受省电限制",
+                        title = "电池无限制",
+                        statusText = if (isBatteryUnrestricted) "已开启" else "受限",
                         statusColor = if (isBatteryUnrestricted) greenColor else accentAmber,
                         statusContainerColor = if (isBatteryUnrestricted) {
                             greenColor.copy(alpha = 0.14f)
@@ -694,83 +662,75 @@ fun NotificationSettingsCard(
                 }
             }
 
-            // 4. 一键实测按钮行
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "实测真实通知链路（拉取真实摘要并立即发送本地通知）",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // 4. 测试通知
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        activeTestTarget = NotificationTestTarget.CONTEST
+                        onTestContestNotification()
+                    },
+                    enabled = !isTestingNotification,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            activeTestTarget = NotificationTestTarget.CONTEST
-                            onTestContestNotification()
-                        },
-                        enabled = !isTestingNotification,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        if (isTestingNotification && activeTestTarget == NotificationTestTarget.CONTEST) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.EmojiEvents,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "测试比赛提醒",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                    if (isTestingNotification && activeTestTarget == NotificationTestTarget.CONTEST) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.EmojiEvents,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "测试比赛通知",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
-                    OutlinedButton(
-                        onClick = {
-                            activeTestTarget = NotificationTestTarget.MISTAKE
-                            onTestMistakeNotification()
-                        },
-                        enabled = !isTestingNotification,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        if (isTestingNotification && activeTestTarget == NotificationTestTarget.MISTAKE) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.AssignmentLate,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "测试错题提醒",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                OutlinedButton(
+                    onClick = {
+                        activeTestTarget = NotificationTestTarget.MISTAKE
+                        onTestMistakeNotification()
+                    },
+                    enabled = !isTestingNotification,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (isTestingNotification && activeTestTarget == NotificationTestTarget.MISTAKE) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.AssignmentLate,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "测试错题通知",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -780,7 +740,6 @@ fun NotificationSettingsCard(
 @Composable
 private fun NotificationToggleRow(
     title: String,
-    subtitle: String,
     checked: Boolean,
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit
@@ -790,19 +749,13 @@ private fun NotificationToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
         Spacer(modifier = Modifier.width(8.dp))
         Switch(
             checked = checked,
@@ -893,7 +846,6 @@ private fun MistakeTimeSlotRow(
 private fun PermissionCheckRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     statusText: String,
     statusColor: Color,
     statusContainerColor: Color,
@@ -903,7 +855,7 @@ private fun PermissionCheckRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -914,37 +866,26 @@ private fun PermissionCheckRow(
             modifier = Modifier.size(18.dp)
         )
 
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = statusContainerColor
-                ) {
-                    Text(
-                        text = statusText,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = statusColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+
+        Surface(
+            shape = RoundedCornerShape(6.dp),
+            color = statusContainerColor
+        ) {
             Text(
-                text = subtitle,
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = statusText,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = statusColor,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                maxLines = 1,
+                softWrap = false
             )
         }
 
