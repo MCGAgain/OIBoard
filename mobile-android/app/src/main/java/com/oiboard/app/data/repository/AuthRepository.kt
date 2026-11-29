@@ -10,6 +10,7 @@ import com.oiboard.app.data.model.RegisterRequest
 import com.oiboard.app.data.model.UserDto
 import com.oiboard.app.data.remote.AuthApi
 import com.oiboard.app.notification.NotificationSyncCoordinator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface AuthState {
     object Loading : AuthState
@@ -159,16 +161,18 @@ class AuthRepository(
                 prefs.currentToken
             }
 
-            // 主动退出时先于 clearSession() 异步吊销 notify_token 并取消全部定时
-            externalScope.launch(Dispatchers.IO) {
-                try {
+            // 主动退出时先于 clearSession()、LoggedOut 切换及 authApi.logout() 顺序完成通知清理与令牌吊销
+            try {
+                withTimeoutOrNull(6_000L) {
                     NotificationSyncCoordinator.onExplicitLogoutOrServerChanged(
                         context = appContext,
                         oldServerUrl = serverUrl,
                         sessionToken = sessionToken
                     )
-                } catch (_: Exception) {
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
 
             try {
@@ -178,6 +182,8 @@ class AuthRepository(
                 prefs.clearSession()
                 _authState.value = AuthState.LoggedOut
                 authApi.logout()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
         }
