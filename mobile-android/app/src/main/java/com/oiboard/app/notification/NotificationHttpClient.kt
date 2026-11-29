@@ -148,7 +148,7 @@ object NotificationHttpClient {
                     FetchSummaryResult.Success(parsed)
                 }
                 else -> {
-                    val detail = response.body.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+                    val detail = response.body.trim().take(200).takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
                     FetchSummaryResult.NetworkError("HTTP ${response.code}$detail")
                 }
             }

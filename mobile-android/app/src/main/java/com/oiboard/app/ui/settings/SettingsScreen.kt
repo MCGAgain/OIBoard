@@ -478,7 +478,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 四、外观主题卡片
+            // 五、外观主题卡片
             TactileGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 20.dp
@@ -522,7 +522,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 五、界面动效设置卡片
+            // 六、界面动效设置卡片
             TactileGlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 20.dp

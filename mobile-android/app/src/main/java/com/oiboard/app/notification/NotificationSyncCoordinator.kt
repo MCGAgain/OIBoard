@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 object NotificationSyncCoordinator {
 
@@ -16,9 +17,7 @@ object NotificationSyncCoordinator {
     private const val CONTEST_MAX_REMAINING_SEC = CONTEST_LEAD_WINDOW_SEC + CONTEST_NOTIFY_GRACE_SEC
 
     private val syncMutex = Mutex()
-
-    @Volatile
-    private var authEpoch: Long = 0L
+    private val authEpoch = AtomicLong(0L)
 
     suspend fun onLoggedInOrAppOpened(
         context: Context,
@@ -31,7 +30,7 @@ object NotificationSyncCoordinator {
 
         val appContext = context.applicationContext
         syncMutex.withLock {
-            val startEpoch = authEpoch
+            val startEpoch = authEpoch.get()
             val store = NotificationPrefsStore(appContext)
             NotificationHelper.ensureChannels(appContext)
 
@@ -49,7 +48,7 @@ object NotificationSyncCoordinator {
                     sessionToken = cleanSession,
                     deviceLabel = buildDeviceLabel()
                 )
-                if (authEpoch != startEpoch) return@withLock
+                if (authEpoch.get() != startEpoch) return@withLock
                 notifyToken = issued.getOrNull()?.takeIf { it.isNotBlank() }
                 if (notifyToken != null) {
                     store.saveNotifyToken(notifyToken)
@@ -73,7 +72,7 @@ object NotificationSyncCoordinator {
             )
 
             // 若旧 notify_token 因改密或服务端清理而返回 401，用当前有效 sessionToken 重新签发一次
-            if (summaryResult is FetchSummaryResult.Unauthorized && authEpoch == startEpoch) {
+            if (summaryResult is FetchSummaryResult.Unauthorized && authEpoch.get() == startEpoch) {
                 store.clearNotifyToken()
                 val reissued = NotificationHttpClient.issueNotifyToken(
                     serverUrl = cleanUrl,
@@ -81,7 +80,7 @@ object NotificationSyncCoordinator {
                     deviceLabel = buildDeviceLabel()
                 ).getOrNull()?.takeIf { it.isNotBlank() }
 
-                if (reissued != null && authEpoch == startEpoch) {
+                if (reissued != null && authEpoch.get() == startEpoch) {
                     store.saveNotifyToken(reissued)
                     summaryResult = NotificationHttpClient.fetchSummary(
                         serverUrl = cleanUrl,
@@ -91,7 +90,7 @@ object NotificationSyncCoordinator {
                 }
             }
 
-            if (authEpoch != startEpoch) return@withLock
+            if (authEpoch.get() != startEpoch) return@withLock
 
             val nowMillis = System.currentTimeMillis()
             val contestsForSchedule = when (summaryResult) {
@@ -128,7 +127,7 @@ object NotificationSyncCoordinator {
                 }
             }
 
-            if (authEpoch != startEpoch) return@withLock
+            if (authEpoch.get() != startEpoch) return@withLock
 
             NotificationScheduler.rescheduleAllInternal(
                 context = appContext,
@@ -141,20 +140,29 @@ object NotificationSyncCoordinator {
         }
     }
 
+    /**
+     * 快速本地清理：原子递增 authEpoch、读取旧 notify_token、清除本地鉴权与缓存并取消全部闹钟。
+     * 不执行任何网络请求，确保主动登出即时完成。
+     */
+    suspend fun clearLocalAuthAndAlarms(context: Context): String? = withContext(Dispatchers.IO) {
+        authEpoch.incrementAndGet()
+        val appContext = context.applicationContext
+        val store = NotificationPrefsStore(appContext)
+        val oldNotifyToken = store.getNotifyToken()
+        store.clearAuthAndCache()
+        NotificationScheduler.cancelAll(appContext)
+        oldNotifyToken
+    }
+
     suspend fun onExplicitLogoutOrServerChanged(
         context: Context,
         oldServerUrl: String,
         sessionToken: String?
     ) = withContext(Dispatchers.IO) {
-        authEpoch++
         val appContext = context.applicationContext
         val store = NotificationPrefsStore(appContext)
-        val oldNotifyToken = store.getNotifyToken()
         val targetServerUrl = oldServerUrl.trim().trimEnd('/').ifEmpty { store.getServerUrl() }
-
-        // 先立即清本地令牌、缓存与闹钟，确保登出/切服即时生效
-        store.clearAuthAndCache()
-        NotificationScheduler.cancelAll(appContext)
+        val oldNotifyToken = clearLocalAuthAndAlarms(appContext)
 
         if (!oldNotifyToken.isNullOrBlank() || !sessionToken.isNullOrBlank()) {
             NotificationHttpClient.revokeNotifyToken(
@@ -171,7 +179,7 @@ object NotificationSyncCoordinator {
     ) = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         syncMutex.withLock {
-            val startEpoch = authEpoch
+            val startEpoch = authEpoch.get()
             val store = NotificationPrefsStore(appContext)
             val prevConfig = store.loadConfig()
             store.saveConfig(newConfig)
@@ -222,7 +230,7 @@ object NotificationSyncCoordinator {
                     )
                 ) {
                     is FetchSummaryResult.Success -> {
-                        if (authEpoch != startEpoch) return@withLock
+                        if (authEpoch.get() != startEpoch) return@withLock
                         val latestConfig = store.loadConfig()
                         store.saveCachedContests(result.data.upcoming_contests)
                         if (!latestConfig.masterEnabled) {
@@ -249,7 +257,7 @@ object NotificationSyncCoordinator {
                         )
                     }
                     is FetchSummaryResult.Unauthorized -> {
-                        if (authEpoch != startEpoch) return@withLock
+                        if (authEpoch.get() != startEpoch) return@withLock
                         store.clearNotifyToken()
                         NotificationScheduler.cancelAll(appContext)
                     }
@@ -265,7 +273,7 @@ object NotificationSyncCoordinator {
     ) = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         syncMutex.withLock {
-            val startEpoch = authEpoch
+            val startEpoch = authEpoch.get()
             val store = NotificationPrefsStore(appContext)
             val config = store.loadConfig()
             if (!config.masterEnabled) {
@@ -305,7 +313,7 @@ object NotificationSyncCoordinator {
                         notifyToken = notifyToken,
                         platforms = config.contestPlatforms
                     )
-                    if (authEpoch != startEpoch) return@withLock
+                    if (authEpoch.get() != startEpoch) return@withLock
 
                     val contestsForSchedule = when (summaryResult) {
                         is FetchSummaryResult.Success -> {
@@ -350,7 +358,7 @@ object NotificationSyncCoordinator {
                         }
                     }
 
-                    if (authEpoch != startEpoch) return@withLock
+                    if (authEpoch.get() != startEpoch) return@withLock
                     NotificationScheduler.rescheduleAllInternal(
                         context = appContext,
                         config = config,
@@ -379,7 +387,7 @@ object NotificationSyncCoordinator {
                         notifyToken = notifyToken,
                         platforms = config.contestPlatforms
                     )
-                    if (authEpoch != startEpoch) return@withLock
+                    if (authEpoch.get() != startEpoch) return@withLock
 
                     val contestsForSchedule = when (summaryResult) {
                         is FetchSummaryResult.Success -> {
@@ -412,7 +420,7 @@ object NotificationSyncCoordinator {
                         }
                     }
 
-                    if (authEpoch != startEpoch) return@withLock
+                    if (authEpoch.get() != startEpoch) return@withLock
                     NotificationScheduler.rescheduleAllInternal(
                         context = appContext,
                         config = config,
@@ -429,6 +437,7 @@ object NotificationSyncCoordinator {
     suspend fun restoreSchedulesFromCache(context: Context) = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         syncMutex.withLock {
+            val startEpoch = authEpoch.get()
             val store = NotificationPrefsStore(appContext)
             val notifyToken = store.getNotifyToken()
             if (notifyToken.isNullOrBlank()) {
@@ -443,6 +452,7 @@ object NotificationSyncCoordinator {
             NotificationHelper.ensureChannels(appContext)
             val cached = store.getCachedContests()
             val nowMillis = System.currentTimeMillis()
+            if (authEpoch.get() != startEpoch) return@withLock
             if (config.contestEnabled) {
                 notifyEligibleContestsInWindow(
                     context = appContext,
@@ -452,6 +462,7 @@ object NotificationSyncCoordinator {
                     nowMillis = nowMillis
                 )
             }
+            if (authEpoch.get() != startEpoch) return@withLock
             NotificationScheduler.rescheduleAllInternal(
                 context = appContext,
                 config = config,
@@ -499,7 +510,7 @@ object NotificationSyncCoordinator {
                 } else {
                     val sampleContest = NotificationContestDto(
                         id = "oiboard_test_contest",
-                        platform = selectedPlatforms.firstOrNull() ?: "codeforces",
+                        platform = selectedPlatforms.firstOrNull { it != "all" } ?: "codeforces",
                         name = "测试比赛 · OIBoard 开赛提醒",
                         start_timestamp = nowSec + CONTEST_LEAD_WINDOW_SEC
                     )

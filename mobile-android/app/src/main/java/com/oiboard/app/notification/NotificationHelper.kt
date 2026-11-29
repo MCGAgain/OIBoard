@@ -114,7 +114,8 @@ object NotificationHelper {
         val startFormatted = formatContestStartTime(contest, nowEpochSec)
         val body = "[$platformLabel] $contestName\n开赛时间：$startFormatted"
 
-        val notificationId = (contest.id.hashCode() and 0x7FFFFFFF).coerceAtLeast(CONTEST_NOTIFY_ID_MIN)
+        val raw = contest.id.hashCode() and 0x7FFFFFFF
+        val notificationId = if (raw < CONTEST_NOTIFY_ID_MIN) raw + CONTEST_NOTIFY_ID_MIN else raw
         val contentIntent = buildOpenTabPendingIntent(
             context = context,
             tab = TAB_CONTESTS,

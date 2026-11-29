@@ -11,6 +11,7 @@ import com.oiboard.app.data.model.UserWrapperResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -65,14 +66,28 @@ class AuthApi(
         }
     }
 
-    suspend fun logout(): ApiResult<Unit> = withContext(Dispatchers.IO) {
+    suspend fun logout(
+        sessionToken: String? = null,
+        serverUrl: String? = null
+    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val jsonBody = "{}".toRequestBody(JSON_MEDIA_TYPE)
-        val request = Request.Builder()
-            .url("http://localhost/api/auth/logout")
-            .post(jsonBody)
-            .build()
+        val cleanToken = sessionToken?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanBase = serverUrl?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+        val explicitUrl = cleanBase?.let { "$it/api/auth/logout".toHttpUrlOrNull() }
 
-        executeRequest(request) {
+        val requestBuilder = Request.Builder()
+            .post(jsonBody)
+        if (explicitUrl != null) {
+            requestBuilder.url(explicitUrl)
+            requestBuilder.header(HEADER_SKIP_BASE_URL, "1")
+        } else {
+            requestBuilder.url("http://localhost/api/auth/logout")
+        }
+        if (cleanToken != null) {
+            requestBuilder.header("Authorization", "Bearer $cleanToken")
+        }
+
+        executeRequest(requestBuilder.build()) {
             Unit
         }
     }

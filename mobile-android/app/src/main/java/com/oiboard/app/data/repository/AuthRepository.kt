@@ -9,6 +9,7 @@ import com.oiboard.app.data.model.LoginRequest
 import com.oiboard.app.data.model.RegisterRequest
 import com.oiboard.app.data.model.UserDto
 import com.oiboard.app.data.remote.AuthApi
+import com.oiboard.app.notification.NotificationHttpClient
 import com.oiboard.app.notification.NotificationSyncCoordinator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface AuthState {
     object Loading : AuthState
@@ -85,6 +85,14 @@ class AuthRepository(
                         UserDto(id = 0, username = cachedUsername),
                         serverUrl
                     )
+                    externalScope.launch(Dispatchers.IO) {
+                        try {
+                            NotificationSyncCoordinator.restoreSchedulesFromCache(appContext)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                        }
+                    }
                 }
             }
         }
@@ -151,28 +159,23 @@ class AuthRepository(
     fun logout(clearSavedPassword: Boolean = false) {
         externalScope.launch(Dispatchers.IO) {
             val serverUrl = try {
-                prefs.serverUrlFlow.first()
+                prefs.serverUrlFlow.first().trim().trimEnd('/')
             } catch (_: Exception) {
-                prefs.currentServerUrl
+                prefs.currentServerUrl.trim().trimEnd('/')
             }
             val sessionToken = try {
-                prefs.currentToken ?: prefs.getOrRestoreToken()
+                prefs.getOrRestoreToken()?.trim()?.takeIf { it.isNotEmpty() }
             } catch (_: Exception) {
-                prefs.currentToken
+                prefs.currentToken?.trim()?.takeIf { it.isNotEmpty() }
             }
 
-            // 主动退出时先于 clearSession()、LoggedOut 切换及 authApi.logout() 顺序完成通知清理与令牌吊销
-            try {
-                withTimeoutOrNull(6_000L) {
-                    NotificationSyncCoordinator.onExplicitLogoutOrServerChanged(
-                        context = appContext,
-                        oldServerUrl = serverUrl,
-                        sessionToken = sessionToken
-                    )
-                }
+            // 1. 立即执行本地通知清理与会话退出，不等待网络往返
+            val oldNotifyToken = try {
+                NotificationSyncCoordinator.clearLocalAuthAndAlarms(appContext)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                null
             }
 
             try {
@@ -180,11 +183,36 @@ class AuthRepository(
                     prefs.clearSavedPassword()
                 }
                 prefs.clearSession()
-                _authState.value = AuthState.LoggedOut
-                authApi.logout()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+            }
+
+            _authState.value = AuthState.LoggedOut
+
+            // 2. 后台按顺序吊销 notify_token（此时服务端 session 仍有效）再注销主会话
+            externalScope.launch(Dispatchers.IO) {
+                try {
+                    if (!oldNotifyToken.isNullOrBlank() || !sessionToken.isNullOrBlank()) {
+                        NotificationHttpClient.revokeNotifyToken(
+                            serverUrl = serverUrl,
+                            notifyToken = oldNotifyToken,
+                            sessionToken = sessionToken
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+
+                try {
+                    if (!sessionToken.isNullOrBlank()) {
+                        authApi.logout(sessionToken = sessionToken, serverUrl = serverUrl)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -199,24 +227,26 @@ class AuthRepository(
 
     suspend fun updateServerUrl(newUrl: String) {
         val cleanNewUrl = newUrl.trim().trimEnd('/')
+        if (cleanNewUrl.isEmpty()) return
+
         val oldUrl = try {
             prefs.serverUrlFlow.first().trim().trimEnd('/')
         } catch (_: Exception) {
             prefs.currentServerUrl.trim().trimEnd('/')
         }
         val sessionToken = try {
-            prefs.currentToken ?: prefs.getOrRestoreToken()
+            prefs.getOrRestoreToken()
         } catch (_: Exception) {
             prefs.currentToken
         }
 
         prefs.saveServerUrl(cleanNewUrl)
         val currentState = _authState.value
-        if (currentState is AuthState.LoggedIn && cleanNewUrl.isNotEmpty()) {
+        if (currentState is AuthState.LoggedIn) {
             _authState.value = currentState.copy(serverUrl = cleanNewUrl)
         }
 
-        if (cleanNewUrl.isNotEmpty() && cleanNewUrl != oldUrl) {
+        if (cleanNewUrl != oldUrl) {
             externalScope.launch(Dispatchers.IO) {
                 try {
                     NotificationSyncCoordinator.onExplicitLogoutOrServerChanged(

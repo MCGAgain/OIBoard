@@ -19,10 +19,8 @@ from fetchers import CodeforcesFetcher, LuoguFetcher, AcWingFetcher, AtCoderFetc
 async def lifespan(app: FastAPI):
     # 启动时初始化数据库与多租户表结构
     db.init_db()
-    # 启动后台轮询任务
+    # 启动后台轮询任务（首次循环会在 _last_contest_sync == 0 时立即同步一次比赛列表）
     bg_task = asyncio.create_task(scheduler_instance.run_loop())
-    # 启动时异步预热一次跨平台比赛列表
-    asyncio.create_task(scheduler_instance.sync_contests())
     yield
     # 关闭时取消任务
     bg_task.cancel()

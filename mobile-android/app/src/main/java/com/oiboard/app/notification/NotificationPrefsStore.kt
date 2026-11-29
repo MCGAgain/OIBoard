@@ -146,10 +146,12 @@ class NotificationPrefsStore(context: Context) {
             return
         }
         val encrypted = CryptoManager.encrypt(trimmed)
-        if (!encrypted.isNullOrBlank()) {
-            synchronized(writeLock) {
-                prefs.edit().putString(KEY_ENC_NOTIFY_TOKEN, encrypted).commit()
-            }
+        if (encrypted.isNullOrBlank()) {
+            clearNotifyToken()
+            return
+        }
+        synchronized(writeLock) {
+            prefs.edit().putString(KEY_ENC_NOTIFY_TOKEN, encrypted).commit()
         }
     }
 

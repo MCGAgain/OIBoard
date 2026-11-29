@@ -9,6 +9,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.util.concurrent.TimeUnit
 
+internal const val HEADER_SKIP_BASE_URL = "X-OIBoard-Skip-Base-Url"
+
 val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
 val appJson = Json {
@@ -20,6 +22,9 @@ val appJson = Json {
 class BaseUrlInterceptor(private val prefs: UserPreferencesRepository) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         var request = chain.request()
+        if (request.header(HEADER_SKIP_BASE_URL) != null) {
+            return chain.proceed(request.newBuilder().removeHeader(HEADER_SKIP_BASE_URL).build())
+        }
         val baseHttpUrl = prefs.currentServerUrl.toHttpUrlOrNull()
         if (baseHttpUrl != null) {
             val builder = request.url.newBuilder()
@@ -51,7 +56,7 @@ class AuthInterceptor(
         }
 
         val response = chain.proceed(requestBuilder.build())
-        if (response.code == 401) {
+        if (response.code == 401 && !request.url.encodedPath.endsWith("/api/auth/logout")) {
             onUnauthorized()
         }
         return response

@@ -135,9 +135,11 @@ class AuthViewModel(
     }
 
     fun saveServerUrl(newUrl: String) {
+        val cleanUrl = newUrl.trim().trimEnd('/')
+        if (cleanUrl.isEmpty()) return
         viewModelScope.launch {
-            prefs.saveServerUrl(newUrl)
-            _uiState.update { it.copy(isServerUrlDialogOpen = false, serverUrl = newUrl, errorMessage = null) }
+            authRepository.updateServerUrl(cleanUrl)
+            _uiState.update { it.copy(isServerUrlDialogOpen = false, serverUrl = cleanUrl, errorMessage = null) }
             refreshCaptcha()
         }
     }
