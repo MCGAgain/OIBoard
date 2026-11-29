@@ -44,8 +44,26 @@ object NotificationScheduler {
         notifiedIds: Set<String>,
         nowMillis: Long = System.currentTimeMillis()
     ) {
+        rescheduleAllInternal(
+            context = context,
+            config = config,
+            cachedContests = cachedContests,
+            notifiedIds = notifiedIds,
+            nowMillis = nowMillis,
+            allowImmediateContestCheck = true
+        )
+    }
+
+    internal fun rescheduleAllInternal(
+        context: Context,
+        config: NotificationConfig,
+        cachedContests: List<NotificationContestDto>,
+        notifiedIds: Set<String>,
+        nowMillis: Long = System.currentTimeMillis(),
+        allowImmediateContestCheck: Boolean = true
+    ) {
         val appContext = context.applicationContext
-        if (!config.masterEnabled) {
+        if (!config.masterEnabled || !NotificationHelper.hasNotificationPermission(appContext)) {
             cancelAll(appContext)
             return
         }
@@ -97,7 +115,8 @@ object NotificationScheduler {
             cachedContests = cachedContests,
             notifiedIds = notifiedIds,
             scheduledMistakeTriggers = scheduledMistakeTriggers,
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            allowImmediateContestCheck = allowImmediateContestCheck
         )
     }
 
@@ -142,14 +161,18 @@ object NotificationScheduler {
         cachedContests: List<NotificationContestDto>,
         notifiedIds: Set<String>,
         scheduledMistakeTriggers: List<Long>,
-        nowMillis: Long
+        nowMillis: Long,
+        allowImmediateContestCheck: Boolean
     ) {
         val selectedPlatforms = config.contestPlatforms
             .map { it.trim().lowercase(Locale.ROOT) }
             .filter { it.isNotEmpty() }
             .toSet()
 
-        if (!config.contestEnabled || selectedPlatforms.isEmpty()) {
+        if (!config.contestEnabled ||
+            selectedPlatforms.isEmpty() ||
+            !NotificationHelper.hasNotificationPermission(context)
+        ) {
             cancelAlarm(context, alarmManager, REQ_CONTEST_NEXT, ACTION_CONTEST_CHECK)
             return
         }
@@ -160,10 +183,13 @@ object NotificationScheduler {
                 val id = contest.id.trim()
                 val platform = contest.platform.trim().lowercase(Locale.ROOT)
                 val platformMatched = "all" in selectedPlatforms || platform in selectedPlatforms
+                val startMs = contest.start_timestamp * 1000L
+                val leadTrigger = startMs - SIX_HOURS_MILLIS
                 id.isNotEmpty() &&
                     id !in notifiedIds &&
-                    contest.start_timestamp * 1000L > nowMillis &&
-                    platformMatched
+                    startMs > nowMillis &&
+                    platformMatched &&
+                    (allowImmediateContestCheck || leadTrigger > nowMillis)
             }
             .minByOrNull { it.start_timestamp }
 

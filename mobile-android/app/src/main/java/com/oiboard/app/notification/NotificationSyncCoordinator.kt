@@ -41,12 +41,7 @@ object NotificationSyncCoordinator {
             }
             store.saveServerUrl(cleanUrl)
 
-            val config = store.loadConfig()
-            if (!config.masterEnabled) {
-                NotificationScheduler.cancelAll(appContext)
-                return@withLock
-            }
-
+            // 即使主开关暂为关闭，也先确保签发 notify_token，避免用户在设置页重新打开通知时无会话令牌可用
             var notifyToken = store.getNotifyToken()
             if (notifyToken.isNullOrBlank()) {
                 val issued = NotificationHttpClient.issueNotifyToken(
@@ -59,6 +54,12 @@ object NotificationSyncCoordinator {
                 if (notifyToken != null) {
                     store.saveNotifyToken(notifyToken)
                 }
+            }
+
+            val config = store.loadConfig()
+            if (!config.masterEnabled) {
+                NotificationScheduler.cancelAll(appContext)
+                return@withLock
             }
 
             if (notifyToken.isNullOrBlank()) {
@@ -129,12 +130,13 @@ object NotificationSyncCoordinator {
 
             if (authEpoch != startEpoch) return@withLock
 
-            NotificationScheduler.rescheduleAll(
+            NotificationScheduler.rescheduleAllInternal(
                 context = appContext,
                 config = config,
                 cachedContests = contestsForSchedule,
                 notifiedIds = store.getNotifiedContestIds(),
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
+                allowImmediateContestCheck = false
             )
         }
     }
@@ -188,12 +190,22 @@ object NotificationSyncCoordinator {
 
             val nowMillis = System.currentTimeMillis()
             val cached = store.getCachedContests()
-            NotificationScheduler.rescheduleAll(
+            if (newConfig.contestEnabled) {
+                notifyEligibleContestsInWindow(
+                    context = appContext,
+                    store = store,
+                    config = newConfig,
+                    contests = cached,
+                    nowMillis = nowMillis
+                )
+            }
+            NotificationScheduler.rescheduleAllInternal(
                 context = appContext,
                 config = newConfig,
                 cachedContests = cached,
                 notifiedIds = store.getNotifiedContestIds(),
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
+                allowImmediateContestCheck = false
             )
 
             val shouldRefreshRemote =
@@ -227,12 +239,13 @@ object NotificationSyncCoordinator {
                                 nowMillis = refreshedNow
                             )
                         }
-                        NotificationScheduler.rescheduleAll(
+                        NotificationScheduler.rescheduleAllInternal(
                             context = appContext,
                             config = latestConfig,
                             cachedContests = result.data.upcoming_contests,
                             notifiedIds = store.getNotifiedContestIds(),
-                            nowMillis = refreshedNow
+                            nowMillis = refreshedNow,
+                            allowImmediateContestCheck = false
                         )
                     }
                     is FetchSummaryResult.Unauthorized -> {
@@ -338,23 +351,25 @@ object NotificationSyncCoordinator {
                     }
 
                     if (authEpoch != startEpoch) return@withLock
-                    NotificationScheduler.rescheduleAll(
+                    NotificationScheduler.rescheduleAllInternal(
                         context = appContext,
                         config = config,
                         cachedContests = contestsForSchedule,
                         notifiedIds = store.getNotifiedContestIds(),
-                        nowMillis = System.currentTimeMillis()
+                        nowMillis = System.currentTimeMillis(),
+                        allowImmediateContestCheck = false
                     )
                 }
 
                 NotificationScheduler.ACTION_CONTEST_CHECK -> {
                     if (!config.contestEnabled) {
-                        NotificationScheduler.rescheduleAll(
+                        NotificationScheduler.rescheduleAllInternal(
                             context = appContext,
                             config = config,
                             cachedContests = store.getCachedContests(),
                             notifiedIds = store.getNotifiedContestIds(),
-                            nowMillis = nowMillis
+                            nowMillis = nowMillis,
+                            allowImmediateContestCheck = false
                         )
                         return@withLock
                     }
@@ -398,12 +413,13 @@ object NotificationSyncCoordinator {
                     }
 
                     if (authEpoch != startEpoch) return@withLock
-                    NotificationScheduler.rescheduleAll(
+                    NotificationScheduler.rescheduleAllInternal(
                         context = appContext,
                         config = config,
                         cachedContests = contestsForSchedule,
                         notifiedIds = store.getNotifiedContestIds(),
-                        nowMillis = System.currentTimeMillis()
+                        nowMillis = System.currentTimeMillis(),
+                        allowImmediateContestCheck = false
                     )
                 }
             }
@@ -425,12 +441,24 @@ object NotificationSyncCoordinator {
                 return@withLock
             }
             NotificationHelper.ensureChannels(appContext)
-            NotificationScheduler.rescheduleAll(
+            val cached = store.getCachedContests()
+            val nowMillis = System.currentTimeMillis()
+            if (config.contestEnabled) {
+                notifyEligibleContestsInWindow(
+                    context = appContext,
+                    store = store,
+                    config = config,
+                    contests = cached,
+                    nowMillis = nowMillis
+                )
+            }
+            NotificationScheduler.rescheduleAllInternal(
                 context = appContext,
                 config = config,
-                cachedContests = store.getCachedContests(),
+                cachedContests = cached,
                 notifiedIds = store.getNotifiedContestIds(),
-                nowMillis = System.currentTimeMillis()
+                nowMillis = nowMillis,
+                allowImmediateContestCheck = false
             )
         }
     }

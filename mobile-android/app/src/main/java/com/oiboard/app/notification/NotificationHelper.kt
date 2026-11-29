@@ -248,7 +248,11 @@ object NotificationHelper {
         ) {
             return
         }
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) {
+            return
+        }
+        manager.notify(notificationId, notification)
     }
 
     private fun buildOpenTabPendingIntent(
