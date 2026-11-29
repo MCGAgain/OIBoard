@@ -37,7 +37,8 @@ class AppContainer(private val context: Context) {
         AuthRepository(
             authApi = authApi,
             prefs = userPreferencesRepository,
-            externalScope = applicationScope
+            externalScope = applicationScope,
+            appContext = context.applicationContext
         )
     }
 

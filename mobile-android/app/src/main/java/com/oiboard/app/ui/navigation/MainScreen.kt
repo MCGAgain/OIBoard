@@ -61,6 +61,7 @@ import com.oiboard.app.data.repository.MistakesRepository
 import com.oiboard.app.data.repository.SettingsRepository
 import com.oiboard.app.data.repository.StatsRepository
 import com.oiboard.app.data.repository.SubmissionsRepository
+import com.oiboard.app.notification.NotificationHelper
 import com.oiboard.app.ui.components.FloatingTactileDock
 import com.oiboard.app.ui.components.LocalDockBottomPadding
 import com.oiboard.app.ui.components.OIBoardAmbientBackdrop
@@ -92,7 +93,9 @@ fun MainScreen(
     currentThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onThemeChange: (AppThemeMode) -> Unit = {},
     onSaveServerUrl: (String) -> Unit = {},
-    onLogout: (clearPassword: Boolean) -> Unit = {}
+    onLogout: (clearPassword: Boolean) -> Unit = {},
+    pendingTab: String? = null,
+    onConsumePendingTab: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(Screen.Overview.route) }
     val context = LocalContext.current.applicationContext
@@ -256,6 +259,26 @@ fun MainScreen(
                     isEditorDismissing = false
                 }
             }
+        }
+    }
+
+    LaunchedEffect(pendingTab) {
+        val targetRoute = when (pendingTab) {
+            NotificationHelper.TAB_CONTESTS -> Screen.Contests.route
+            NotificationHelper.TAB_MISTAKES -> Screen.Mistakes.route
+            else -> null
+        }
+        if (targetRoute != null) {
+            if (showMistakeEditor && !isEditorDismissing) {
+                closeMistakeEditorByButton()
+            }
+            if (activeMistakeDetail != null && !isDetailDismissing) {
+                closeMistakeDetailByButton()
+            }
+            selectedTab = targetRoute
+            onConsumePendingTab()
+        } else if (pendingTab != null) {
+            onConsumePendingTab()
         }
     }
 

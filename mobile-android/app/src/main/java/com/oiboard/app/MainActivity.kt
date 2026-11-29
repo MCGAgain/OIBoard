@@ -1,42 +1,87 @@
 package com.oiboard.app
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.oiboard.app.data.local.AppThemeMode
 import com.oiboard.app.data.repository.AuthState
+import com.oiboard.app.notification.NotificationHelper
+import com.oiboard.app.notification.NotificationPrefsStore
+import com.oiboard.app.notification.NotificationSyncCoordinator
 import com.oiboard.app.ui.auth.AuthViewModel
 import com.oiboard.app.ui.auth.LoginScreen
 import com.oiboard.app.ui.components.OIBoardAmbientBackdrop
 import com.oiboard.app.ui.navigation.MainScreen
 import com.oiboard.app.ui.theme.LocalAnimationsEnabled
 import com.oiboard.app.ui.theme.OIBoardTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+
+    private val pendingTabFlow = MutableStateFlow<String?>(null)
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val container = (application as OIBoardApp).container
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    val appContext = applicationContext
+                    val prefs = container.userPreferencesRepository
+                    val sessionToken = prefs.currentToken ?: prefs.getOrRestoreToken()
+                    val serverUrl = prefs.serverUrlFlow.first()
+                    if (!sessionToken.isNullOrBlank()) {
+                        NotificationSyncCoordinator.onLoggedInOrAppOpened(
+                            context = appContext,
+                            serverUrl = serverUrl,
+                            sessionToken = sessionToken
+                        )
+                    } else {
+                        NotificationSyncCoordinator.restoreSchedulesFromCache(appContext)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) {
+            handleDeepLinkIntent(intent)
+        }
 
         // 刷新率优化：请求同物理分辨率下最高刷新率显示模式（如 120Hz）
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
@@ -74,7 +119,43 @@ class MainActivity : ComponentActivity() {
             OIBoardTheme(themeMode = themeMode, animationsEnabled = animationsEnabled) {
                 val coroutineScope = rememberCoroutineScope()
                 val authState by container.authRepository.authState.collectAsStateWithLifecycle()
+                val pendingTab by pendingTabFlow.collectAsStateWithLifecycle()
                 val animDuration = if (LocalAnimationsEnabled.current) 220 else 0
+
+                val isLoggedIn = authState is AuthState.LoggedIn
+                LaunchedEffect(isLoggedIn) {
+                    if (isLoggedIn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val shouldRequest = withContext(Dispatchers.IO) {
+                            val appContext = applicationContext
+                            val granted = ContextCompat.checkSelfPermission(
+                                appContext,
+                                Manifest.permission.POST_NOTIFICATIONS
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) return@withContext false
+
+                            val notifyPrefs = appContext.getSharedPreferences(
+                                NotificationPrefsStore.PREFS_NAME,
+                                Context.MODE_PRIVATE
+                            )
+                            val alreadyPrompted = notifyPrefs.getBoolean(
+                                KEY_POST_NOTIFICATIONS_PROMPTED,
+                                false
+                            )
+                            if (alreadyPrompted) return@withContext false
+
+                            notifyPrefs.edit()
+                                .putBoolean(KEY_POST_NOTIFICATIONS_PROMPTED, true)
+                                .commit()
+                            true
+                        }
+                        if (shouldRequest) {
+                            try {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
+                }
 
                 AnimatedContent(
                     targetState = authState,
@@ -135,11 +216,15 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onSaveServerUrl = { newUrl ->
                                     coroutineScope.launch {
-                                        container.userPreferencesRepository.saveServerUrl(newUrl)
+                                        container.authRepository.updateServerUrl(newUrl)
                                     }
                                 },
                                 onLogout = { clearPassword ->
                                     container.authRepository.logout(clearPassword)
+                                },
+                                pendingTab = pendingTab,
+                                onConsumePendingTab = {
+                                    pendingTabFlow.value = null
                                 }
                             )
                         }
@@ -147,5 +232,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLinkIntent(intent)
+    }
+
+    private fun handleDeepLinkIntent(intent: Intent?) {
+        val rawTab = intent?.getStringExtra(NotificationHelper.EXTRA_OPEN_TAB)?.trim()
+        if (rawTab == NotificationHelper.TAB_CONTESTS || rawTab == NotificationHelper.TAB_MISTAKES) {
+            pendingTabFlow.value = rawTab
+            intent.removeExtra(NotificationHelper.EXTRA_OPEN_TAB)
+        }
+    }
+
+    companion object {
+        private const val KEY_POST_NOTIFICATIONS_PROMPTED = "post_notifications_prompted"
     }
 }
