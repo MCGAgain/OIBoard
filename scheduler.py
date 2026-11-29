@@ -229,6 +229,11 @@ class TaskScheduler:
         event_bus.publish(user_id, "submissions_updated", {"platform": acc["platform"], "account_id": account_id, "count": cnt})
         return {"success": ok, "message": msg, "count": cnt, "new_submissions": cnt}
 
+    def should_sync_contests(self, now_ts: Optional[int] = None) -> bool:
+        """判断距离上次跨平台比赛同步是否已满 6 小时 (21600 秒)"""
+        ts = int(datetime.now().timestamp()) if now_ts is None else int(now_ts)
+        return (ts - self._last_contest_sync) >= 21600
+
     async def sync_contests(self) -> Dict[str, Any]:
         """抓取并保存跨平台比赛列表 (Codeforces, AtCoder, Luogu)"""
         logger.info("开始同步跨平台比赛列表 (Codeforces, AtCoder, Luogu)...")
@@ -258,7 +263,7 @@ class TaskScheduler:
             ]
             # 比赛日历 6 小时节流，避免高频重复拉取
             now_ts = int(datetime.now().timestamp())
-            if now_ts - self._last_contest_sync >= 21600:
+            if self.should_sync_contests(now_ts):
                 p_tasks.append(self._staggered_task(self.sync_contests(), random.uniform(8.0, 10.5)))
             
             p_results = await asyncio.gather(*p_tasks, return_exceptions=True)
@@ -290,6 +295,10 @@ class TaskScheduler:
         
         while self._is_running:
             try:
+                now_ts = int(datetime.now().timestamp())
+                if self.should_sync_contests(now_ts):
+                    await self.sync_contests()
+
                 user_ids = get_all_user_ids()
                 for uid in user_ids:
                     configs = get_all_configs(uid)

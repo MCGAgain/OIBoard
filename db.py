@@ -422,6 +422,20 @@ def init_db():
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_user_code_files_hash ON user_code_files(user_id, content_hash);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_user_code_files_rel ON user_code_files(user_id, relative_path);")
 
+        # 14. 移动端只读通知令牌表 (Notification Tokens - 与主登录会话隔离)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS notification_tokens (
+                token TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                device_label TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                last_used_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                revoked INTEGER DEFAULT 0,
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_notify_tokens_user ON notification_tokens(user_id, revoked);")
+
         # 为主账户填充默认配置（如果缺失）
         default_configs = {
             "cf_handle": "",
@@ -629,10 +643,89 @@ def change_user_password(user_id: int, old_password: str, new_password: str) -> 
         
         new_hash, new_salt = hash_password(new_password)
         cursor.execute("UPDATE users SET password_hash = ?, salt = ? WHERE id = ?;", (new_hash, new_salt, user_id))
-        # 注销当前用户所有其他旧会话
+        # 注销当前用户所有其他旧会话与只读通知令牌
         cursor.execute("DELETE FROM sessions WHERE user_id = ?;", (user_id,))
+        cursor.execute("UPDATE notification_tokens SET revoked = 1 WHERE user_id = ?;", (user_id,))
         conn.commit()
         return True, "密码修改成功，请重新登录"
+
+def create_notification_token(user_id: int, device_label: str = "") -> str:
+    """签发长效只读通知令牌 (与主会话隔离，仅可用于拉取通知摘要)"""
+    token = generate_session_token()
+    clean_label = (device_label or "").strip()[:100]
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO notification_tokens (token, user_id, device_label)
+            VALUES (?, ?, ?);
+            """,
+            (token, user_id, clean_label),
+        )
+        conn.commit()
+    return token
+
+def get_user_by_notify_token(token: str) -> Optional[Dict[str, Any]]:
+    """校验只读通知令牌并返回所属用户，同时刷新 last_used_at"""
+    raw = (token or "").strip()
+    if not raw:
+        return None
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT u.id, u.username, u.is_admin, u.created_at
+            FROM notification_tokens nt
+            JOIN users u ON nt.user_id = u.id
+            WHERE nt.token = ? AND nt.revoked = 0;
+            """,
+            (raw,),
+        )
+        user = cursor.fetchone()
+        if not user:
+            return None
+        cursor.execute(
+            "UPDATE notification_tokens SET last_used_at = CURRENT_TIMESTAMP WHERE token = ?;",
+            (raw,),
+        )
+        conn.commit()
+        return {
+            "id": user["id"],
+            "username": user["username"],
+            "is_admin": bool(user["is_admin"]),
+            "created_at": user["created_at"],
+        }
+
+def revoke_notification_token(token: str, user_id: Optional[int] = None) -> bool:
+    """吊销指定只读通知令牌"""
+    raw = (token or "").strip()
+    if not raw:
+        return False
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        if user_id is not None:
+            cursor.execute(
+                "UPDATE notification_tokens SET revoked = 1 WHERE token = ? AND user_id = ? AND revoked = 0;",
+                (raw, user_id),
+            )
+        else:
+            cursor.execute(
+                "UPDATE notification_tokens SET revoked = 1 WHERE token = ? AND revoked = 0;",
+                (raw,),
+            )
+        conn.commit()
+        return cursor.rowcount > 0
+
+def revoke_user_notification_tokens(user_id: int) -> int:
+    """吊销用户全部活跃只读通知令牌，返回受影响条数"""
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE notification_tokens SET revoked = 1 WHERE user_id = ? AND revoked = 0;",
+            (user_id,),
+        )
+        conn.commit()
+        return cursor.rowcount
 
 def get_all_user_ids() -> List[int]:
     """获取系统中所有有效用户 ID 供后台调度轮询"""
@@ -1851,6 +1944,69 @@ def get_upcoming_contests(platform: str = "all", limit: int = 60) -> List[Dict[s
                 r["countdown_seconds"] = 0
                 r["status_text"] = "已结束"
         return rows
+
+def get_notification_summary(
+    user_id: int,
+    platforms: Optional[List[str]] = None,
+    contest_limit: int = 10,
+) -> Dict[str, Any]:
+    """获取极简只读通知摘要：严格按北京时间自然日统计错题，并返回尚未开赛的比赛列表"""
+    beijing_now = get_beijing_now()
+    today_str = beijing_now.strftime("%Y-%m-%d")
+    three_days_later_str = (beijing_now + timedelta(days=3)).strftime("%Y-%m-%d")
+    now_ts = int(beijing_now.timestamp())
+    safe_limit = max(1, min(20, 10 if contest_limit is None else int(contest_limit)))
+
+    cleaned_platforms: List[str] = []
+    if platforms:
+        cleaned_platforms = [
+            p.strip().lower()
+            for p in platforms
+            if p and p.strip() and p.strip().lower() != "all"
+        ]
+
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN status != 'mastered' AND next_review_at != '' AND next_review_at <= ? THEN 1 ELSE 0 END), 0) AS due_today,
+                COALESCE(SUM(CASE WHEN status != 'mastered' AND next_review_at != '' AND next_review_at > ? AND next_review_at <= ? THEN 1 ELSE 0 END), 0) AS due_next_3_days
+            FROM mistakes
+            WHERE user_id = ?;
+            """,
+            (today_str, today_str, three_days_later_str, user_id),
+        )
+        m_row = cursor.fetchone()
+        due_today = int(m_row["due_today"] or 0)
+        due_next_3_days = int(m_row["due_next_3_days"] or 0)
+
+        contest_sql = """
+            SELECT id, platform, name, start_time, start_timestamp, duration_seconds, url
+            FROM contests
+            WHERE start_timestamp > ?
+        """
+        contest_params: List[Any] = [now_ts]
+        if cleaned_platforms:
+            placeholders = ",".join("?" for _ in cleaned_platforms)
+            contest_sql += f" AND LOWER(platform) IN ({placeholders})"
+            contest_params.extend(cleaned_platforms)
+        contest_sql += " ORDER BY start_timestamp ASC LIMIT ?;"
+        contest_params.append(safe_limit)
+
+        cursor.execute(contest_sql, contest_params)
+        upcoming_contests = [dict(r) for r in cursor.fetchall()]
+
+    return {
+        "server_time": now_ts,
+        "today": today_str,
+        "mistakes": {
+            "due_today": due_today,
+            "due_next_3_days": due_next_3_days,
+            "due_within_3_days": due_today + due_next_3_days,
+        },
+        "upcoming_contests": upcoming_contests,
+    }
 
 def save_local_code_stats(user_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
     """保存或更新用户本地代码统计数据（支持多端设备上报、智能去重与聚合）"""

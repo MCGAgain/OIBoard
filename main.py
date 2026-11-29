@@ -197,6 +197,12 @@ class LocalCodeSyncPayload(BaseModel):
     sync_mode: Optional[str] = "aggregate"
     files: Optional[List[FileSyncItem]] = None
 
+class NotifyTokenCreatePayload(BaseModel):
+    device_label: Optional[str] = ""
+
+class NotifyTokenDeletePayload(BaseModel):
+    notify_token: Optional[str] = ""
+
 # --- Auth Dependency (安全身份拦截器) ---
 async def get_current_user(authorization: Optional[str] = Header(None)) -> Dict[str, Any]:
     if not authorization:
@@ -212,6 +218,32 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> Dict[
     
     user["token"] = token
     return user
+
+async def get_notify_user(
+    x_notify_token: Optional[str] = Header(None, alias="X-Notify-Token"),
+    authorization: Optional[str] = Header(None),
+) -> Dict[str, Any]:
+    """通知只读鉴权依赖：优先校验 X-Notify-Token，其次回退校验 Authorization: Bearer 会话令牌"""
+    raw_notify = (x_notify_token or "").strip()
+    if raw_notify:
+        user = db.get_user_by_notify_token(raw_notify)
+        if not user:
+            raise HTTPException(status_code=401, detail="通知令牌无效或已失效")
+        user["notify_token"] = raw_notify
+        user["auth_type"] = "notify_token"
+        return user
+
+    if authorization:
+        token = authorization[7:].strip() if authorization.startswith("Bearer ") else authorization.strip()
+        if token:
+            user = db.get_user_by_token(token)
+            if not user:
+                raise HTTPException(status_code=401, detail="登录会话已过期，请重新登录")
+            user["token"] = token
+            user["auth_type"] = "session"
+            return user
+
+    raise HTTPException(status_code=401, detail="未授权，请先登录")
 
 # --- Auth Endpoints ---
 
@@ -555,6 +587,54 @@ async def get_contests(platform: str = "all", limit: int = 60, current_user: Dic
 async def sync_contests_api(current_user: Dict[str, Any] = Depends(get_current_user)):
     res = await scheduler_instance.sync_contests()
     return res
+
+# --- Lightweight Notification Endpoints (移动端只读摘要与令牌管理) ---
+
+@app.post("/api/notifications/token")
+async def create_notification_token_endpoint(
+    payload: Optional[NotifyTokenCreatePayload] = None,
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    device_label = (payload.device_label or "").strip() if payload else ""
+    notify_token = db.create_notification_token(current_user["id"], device_label=device_label)
+    return {"success": True, "notify_token": notify_token}
+
+@app.delete("/api/notifications/token")
+async def delete_notification_token_endpoint(
+    payload: Optional[NotifyTokenDeletePayload] = None,
+    notify_user: Dict[str, Any] = Depends(get_notify_user),
+):
+    body_token = (payload.notify_token or "").strip() if payload else ""
+    if notify_user.get("auth_type") == "notify_token":
+        own_token = notify_user.get("notify_token", "")
+        if body_token and body_token != own_token:
+            raise HTTPException(status_code=403, detail="无权吊销其他通知令牌")
+        revoked = 1 if db.revoke_notification_token(own_token, user_id=notify_user["id"]) else 0
+        return {"success": True, "revoked": revoked}
+
+    if body_token:
+        revoked = 1 if db.revoke_notification_token(body_token, user_id=notify_user["id"]) else 0
+    else:
+        revoked = db.revoke_user_notification_tokens(notify_user["id"])
+    return {"success": True, "revoked": revoked}
+
+@app.get("/api/notifications/summary")
+async def get_notification_summary_endpoint(
+    platforms: Optional[str] = None,
+    contest_limit: int = 10,
+    notify_user: Dict[str, Any] = Depends(get_notify_user),
+):
+    platform_list: Optional[List[str]] = None
+    if platforms:
+        parsed = [p.strip().lower() for p in platforms.split(",") if p.strip() and p.strip().lower() != "all"]
+        if parsed:
+            platform_list = parsed
+    clamped_limit = max(1, min(20, contest_limit))
+    return db.get_notification_summary(
+        user_id=notify_user["id"],
+        platforms=platform_list,
+        contest_limit=clamped_limit,
+    )
 
 # --- Multi-Account Management Endpoints ---
 
