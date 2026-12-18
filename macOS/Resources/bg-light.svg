@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- OIBoard macOS 27 Light: Minimalist Mist-Slate (calm monochrome tuned for Liquid Glass) -->
+    <linearGradient id="mlBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9bb2cc"/>
+      <stop offset="50%" stop-color="#b4c5d9"/>
+      <stop offset="100%" stop-color="#8fa6c2"/>
+    </linearGradient>
+    <radialGradient id="mlGlowCenter" cx="52%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#cad7e6" stop-opacity="0.72"/>
+      <stop offset="62%" stop-color="#aebfd4" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#8fa6c2" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mlDepth" cx="88%" cy="88%" r="56%">
+      <stop offset="0%" stop-color="#7c96b6" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#8fa6c2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#mlBase)"/>
+  <rect width="1920" height="1080" fill="url(#mlGlowCenter)"/>
+  <rect width="1920" height="1080" fill="url(#mlDepth)"/>
+</svg>

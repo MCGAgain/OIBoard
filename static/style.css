@@ -205,8 +205,8 @@ body {
   z-index: 1;
 }
 
-/* ================= macOS 15 Sequoia Frosted Glass & Sculptural Contour Backdrop (Zero-Idle CPU/GPU) ================= */
-/* 静态矢量折面与算法等高线背景（bg-light.svg / bg-dark.svg）：4K 矢量锐利，无动画、零静止 CPU/GPU 开销 */
+/* ================= Optical Silk & Aurora Frosted Glass Backdrop (Zero-Idle CPU/GPU) ================= */
+/* 静态矢量光学流光背景（bg-light.svg / bg-dark.svg）：4K 矢量锐利，无动画、零静止 CPU/GPU 开销 */
 html[data-glass="on"] body::before {
   content: "";
   position: fixed;
@@ -215,16 +215,16 @@ html[data-glass="on"] body::before {
   pointer-events: none;
   transform: translate3d(0, 0, 0);
   contain: strict;
-  background-color: #dbe5f6;
-  background-image: url("/static/bg-light.svg?v=5.0.7");
+  background-color: #c8d6ea;
+  background-image: url("/static/bg-light.svg?v=5.0.9");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 
 html[data-glass="on"].dark body::before {
-  background-color: #050811;
-  background-image: url("/static/bg-dark.svg?v=5.0.7");
+  background-color: #060a14;
+  background-image: url("/static/bg-dark.svg?v=5.0.8");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

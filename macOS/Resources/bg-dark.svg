@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- OIBoard macOS 27 Dark: Minimalist Midnight Slate (calm monochrome tuned for Liquid Glass) -->
+    <linearGradient id="mdBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070d1a"/>
+      <stop offset="50%" stop-color="#0c172b"/>
+      <stop offset="100%" stop-color="#070e1c"/>
+    </linearGradient>
+    <radialGradient id="mdGlowCenter" cx="52%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#172a4c" stop-opacity="0.78"/>
+      <stop offset="65%" stop-color="#0e1c36" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#070d1a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mdDepth" cx="14%" cy="18%" r="54%">
+      <stop offset="0%" stop-color="#112240" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#070d1a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#mdBase)"/>
+  <rect width="1920" height="1080" fill="url(#mdGlowCenter)"/>
+  <rect width="1920" height="1080" fill="url(#mdDepth)"/>
+</svg>

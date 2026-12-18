@@ -1,119 +1,77 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <!-- Deep-Space Obsidian Titanium Backdrop (0% Idle GPU, 1.45px luminous contour strokes optimized for fast 8px frosted diffusion) -->
-    <linearGradient id="baseD" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#050811"/>
-      <stop offset="50%" stop-color="#090e1c"/>
-      <stop offset="100%" stop-color="#050811"/>
+    <!-- OIBoard Web Dark: Calm Deep Pacific Aurora tuned for CSS 7px frosted glass cards (0% Idle GPU) -->
+    <linearGradient id="wdBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050914"/>
+      <stop offset="50%" stop-color="#081021"/>
+      <stop offset="100%" stop-color="#050914"/>
     </linearGradient>
 
-    <radialGradient id="causticCobaltD" cx="16%" cy="14%" r="58%">
-      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.50"/>
-      <stop offset="46%" stop-color="#1d4ed8" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#090e1c" stop-opacity="0"/>
+    <radialGradient id="wdCobalt" cx="14%" cy="14%" r="70%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.42"/>
+      <stop offset="34%" stop-color="#1d4ed8" stop-opacity="0.22"/>
+      <stop offset="68%" stop-color="#172554" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#081021" stop-opacity="0"/>
     </radialGradient>
 
-    <radialGradient id="causticTealD" cx="84%" cy="24%" r="52%">
-      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.36"/>
-      <stop offset="48%" stop-color="#0f766e" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#090e1c" stop-opacity="0"/>
+    <radialGradient id="wdSky" cx="56%" cy="22%" r="64%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.28"/>
+      <stop offset="38%" stop-color="#0369a1" stop-opacity="0.14"/>
+      <stop offset="72%" stop-color="#0c4a6e" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#081021" stop-opacity="0"/>
     </radialGradient>
 
-    <radialGradient id="causticIndigoD" cx="42%" cy="88%" r="60%">
-      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.42"/>
-      <stop offset="50%" stop-color="#312e81" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#050811" stop-opacity="0"/>
+    <radialGradient id="wdTeal" cx="88%" cy="18%" r="62%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.32"/>
+      <stop offset="38%" stop-color="#0f766e" stop-opacity="0.15"/>
+      <stop offset="72%" stop-color="#134e4a" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#081021" stop-opacity="0"/>
     </radialGradient>
 
-    <linearGradient id="foldD1" x1="10%" y1="0%" x2="88%" y2="100%">
-      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.40"/>
-      <stop offset="48%" stop-color="#172f62" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#070c17" stop-opacity="0"/>
-    </linearGradient>
-
-    <linearGradient id="foldD2" x1="100%" y1="12%" x2="18%" y2="92%">
-      <stop offset="0%" stop-color="#0f766e" stop-opacity="0.38"/>
-      <stop offset="48%" stop-color="#0f2536" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#060912" stop-opacity="0"/>
-    </linearGradient>
-
-    <linearGradient id="foldD3" x1="0%" y1="100%" x2="92%" y2="18%">
+    <radialGradient id="wdIndigo" cx="22%" cy="88%" r="70%">
       <stop offset="0%" stop-color="#6366f1" stop-opacity="0.38"/>
-      <stop offset="50%" stop-color="#1d1b4a" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#060912" stop-opacity="0"/>
-    </linearGradient>
-
-    <linearGradient id="ridgeD1" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0"/>
-      <stop offset="28%" stop-color="#93c5fd" stop-opacity="0.38"/>
-      <stop offset="68%" stop-color="#5eead4" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0"/>
-    </linearGradient>
-
-    <linearGradient id="ridgeD2" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0"/>
-      <stop offset="34%" stop-color="#a5b4fc" stop-opacity="0.30"/>
-      <stop offset="72%" stop-color="#60a5fa" stop-opacity="0.20"/>
-      <stop offset="100%" stop-color="#a5b4fc" stop-opacity="0"/>
-    </linearGradient>
-
-    <linearGradient id="contourD1" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0"/>
-      <stop offset="28%" stop-color="#93c5fd" stop-opacity="0.17"/>
-      <stop offset="70%" stop-color="#5eead4" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0"/>
-    </linearGradient>
-
-    <linearGradient id="contourD2" x1="100%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0"/>
-      <stop offset="32%" stop-color="#a5b4fc" stop-opacity="0.15"/>
-      <stop offset="70%" stop-color="#60a5fa" stop-opacity="0.11"/>
-      <stop offset="100%" stop-color="#a5b4fc" stop-opacity="0"/>
-    </linearGradient>
-
-    <radialGradient id="arcFadeD" cx="78%" cy="22%" r="36%">
-      <stop offset="0%" stop-color="#79b0ff" stop-opacity="0.17"/>
-      <stop offset="65%" stop-color="#5eead4" stop-opacity="0.08"/>
-      <stop offset="100%" stop-color="#79b0ff" stop-opacity="0"/>
+      <stop offset="36%" stop-color="#4338ca" stop-opacity="0.18"/>
+      <stop offset="70%" stop-color="#1e1b4b" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#050914" stop-opacity="0"/>
     </radialGradient>
+
+    <radialGradient id="wdOcean" cx="82%" cy="86%" r="64%">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#0369a1" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#050914" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="wdVeil1" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.19"/>
+      <stop offset="32%" stop-color="#2563eb" stop-opacity="0.14"/>
+      <stop offset="68%" stop-color="#0f172a" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#050914" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="wdVeil2" x1="80%" y1="8%" x2="22%" y2="96%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.15"/>
+      <stop offset="36%" stop-color="#4f46e5" stop-opacity="0.16"/>
+      <stop offset="72%" stop-color="#1e1b4b" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#050914" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="wdRim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0"/>
+      <stop offset="32%" stop-color="#7dd3fc" stop-opacity="0.24"/>
+      <stop offset="68%" stop-color="#5eead4" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#5eead4" stop-opacity="0"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1920" height="1080" fill="url(#baseD)"/>
-  <rect width="1920" height="1080" fill="url(#causticCobaltD)"/>
-  <rect width="1920" height="1080" fill="url(#causticTealD)"/>
-  <rect width="1920" height="1080" fill="url(#causticIndigoD)"/>
+  <rect width="1920" height="1080" fill="url(#wdBase)"/>
+  <rect width="1920" height="1080" fill="url(#wdCobalt)"/>
+  <rect width="1920" height="1080" fill="url(#wdSky)"/>
+  <rect width="1920" height="1080" fill="url(#wdTeal)"/>
+  <rect width="1920" height="1080" fill="url(#wdIndigo)"/>
+  <rect width="1920" height="1080" fill="url(#wdOcean)"/>
 
-  <!-- Smooth Titanium Bevel Planes -->
-  <path d="M-120,250 C280,82 660,348 1120,174 C1460,46 1740,118 2060,-36 L2060,640 C1660,710 1320,432 840,582 C440,706 160,510 -120,650 Z" fill="url(#foldD1)"/>
-  <path d="M2040,150 C1640,346 1320,128 880,316 C500,480 220,388 -120,564 L-120,1180 L2040,1180 Z" fill="url(#foldD2)"/>
-  <path d="M-140,764 C260,568 640,862 1140,684 C1520,550 1780,694 2060,564 L2060,1180 L-140,1180 Z" fill="url(#foldD3)"/>
-
-  <!-- Soft-Shoulder Titanium Crest Edges -->
-  <path d="M-120,250 C280,82 660,348 1120,174 C1460,46 1740,118 2060,-36" fill="none" stroke="url(#ridgeD1)" stroke-width="1.5"/>
-  <path d="M2040,150 C1640,346 1320,128 880,316 C500,480 220,388 -120,564" fill="none" stroke="url(#ridgeD2)" stroke-width="1.4"/>
-  <path d="M-140,764 C260,568 640,862 1140,684 C1520,550 1780,694 2060,564" fill="none" stroke="url(#ridgeD1)" stroke-width="1.4"/>
-
-  <!-- Geometric Optical Focal Arcs -->
-  <g fill="none" stroke="url(#arcFadeD)" stroke-width="1.3">
-    <circle cx="1520" cy="220" r="240"/>
-    <circle cx="1520" cy="220" r="340"/>
-    <circle cx="1520" cy="220" r="440"/>
-  </g>
-
-  <!-- Algorithmic Parametric Contour Family -->
-  <g fill="none" stroke="url(#contourD1)" stroke-width="1.45">
-    <path d="M-80,118 C360,-20 740,256 1220,88 C1560,-30 1800,72 2020,-18"/>
-    <path d="M-80,172 C350,28 730,300 1210,136 C1550,20 1790,116 2020,26"/>
-    <path d="M-80,226 C340,76 720,344 1200,184 C1540,70 1780,160 2020,70"/>
-    <path d="M-80,280 C330,124 710,388 1190,232 C1530,120 1770,204 2020,114"/>
-    <path d="M-80,334 C320,172 700,432 1180,280 C1520,170 1760,248 2020,158"/>
-  </g>
-
-  <!-- Secondary Counter-Flow Iso-Contours -->
-  <g fill="none" stroke="url(#contourD2)" stroke-width="1.4">
-    <path d="M-100,822 C320,644 720,922 1200,744 C1560,610 1820,734 2040,624"/>
-    <path d="M-100,876 C330,698 730,976 1210,798 C1570,664 1830,788 2040,678"/>
-    <path d="M-100,930 C340,752 740,1030 1220,852 C1580,718 1840,842 2040,732"/>
-    <path d="M-100,984 C350,806 750,1084 1230,906 C1590,772 1850,896 2040,786"/>
-  </g>
+  <!-- Wider, calmer diagonal aurora veils for scrolling web frosted cards -->
+  <path d="M-160,360 C340,120 880,220 1440,100 C1720,40 1900,80 2080,-20 L2080,620 C1640,700 1180,540 680,700 C300,820 60,720 -160,840 Z" fill="url(#wdVeil1)"/>
+  <path d="M-160,760 C380,500 940,420 1520,520 C1780,565 1940,480 2080,380 L2080,1180 L-160,1180 Z" fill="url(#wdVeil2)"/>
+  <path d="M-160,360 C340,120 880,220 1440,100 C1720,40 1900,80 2080,-20" fill="none" stroke="url(#wdRim)" stroke-width="1.5"/>
 </svg>
