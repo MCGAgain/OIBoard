@@ -186,6 +186,14 @@ struct Workspace: View {
             guard session.pageRefresh?.revision == completedRevision else { return }
             withAnimation(motion) { session.pageRefresh = nil }
         }
+        .onAppear {
+            DispatchQueue.main.async {
+                if let window = NSApp.keyWindow ?? NSApp.mainWindow,
+                   !(window.firstResponder is NSText || window.firstResponder is NSTextField) {
+                    window.makeFirstResponder(nil)
+                }
+            }
+        }
         .onDisappear { session.pageRefresh = nil }
         .confirmationDialog("笔记还没有保存", isPresented: $session.confirmNavigation) {
             Button("保留草稿并切换") {
@@ -210,6 +218,7 @@ struct Workspace: View {
                 Image(systemName: "sidebar.left")
                     .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : expanded)
             }
+            .focusEffectDisabled()
             .help(expanded ? "隐藏侧边栏 ⌥⌘S" : "显示侧边栏 ⌥⌘S")
             .accessibilityLabel(expanded ? "隐藏侧边栏" : "显示侧边栏")
         }
@@ -228,6 +237,7 @@ struct Workspace: View {
                 Image(systemName: "arrow.clockwise")
                     .symbolEffect(.rotate, options: .repeating, isActive: session.pageRefresh?.pending == true && !reduceMotion)
             }
+            .focusEffectDisabled()
             .disabled(session.pageRefresh?.pending == true)
             .help("刷新数据 ⌘R")
             .accessibilityLabel("刷新数据")
@@ -246,6 +256,7 @@ struct Workspace: View {
                         }
                     }
             }
+            .focusEffectDisabled()
             .popover(isPresented: $inbox) { InboxView() }
             .help("比赛与复习提醒")
             .accessibilityLabel("比赛与复习提醒")

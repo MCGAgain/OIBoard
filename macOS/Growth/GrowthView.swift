@@ -537,12 +537,13 @@ private struct GrowthContests: View {
                         Button("全部比赛", systemImage: "arrow.right") { session.navigate(to: .contests) }
                             .buttonStyle(.glass)
                     }
-                    let layout = compact ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+                    let layout = compact ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
                     layout {
                         ForEach(upcoming.prefix(3)) { item in
                             GrowthContest(item: item, now: tick.date, compact: compact)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: !compact)
                 }.growthPanel()
             }
         }
@@ -573,6 +574,7 @@ private struct GrowthContest: View {
                     }
                 }
                 Text(item.name).fontWeight(.medium).lineLimit(compact ? 1 : 2).frame(maxWidth: .infinity, alignment: .leading)
+                if !compact { Spacer(minLength: 0) }
                 HStack(spacing: 6) {
                     Text(item.start.formatted(.dateTime.month(.twoDigits).day().hour().minute()))
                     if item.start <= now { Text("进行中").foregroundStyle(.green) }
@@ -581,7 +583,7 @@ private struct GrowthContest: View {
                 }.font(.caption).foregroundStyle(.secondary)
             }
             .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: compact ? nil : .infinity, alignment: .topLeading)
             .foregroundStyle(hovered ? Color.accentColor : Color.primary)
             .background {
                 shape.fill(
