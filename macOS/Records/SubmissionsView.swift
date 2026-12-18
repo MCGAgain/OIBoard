@@ -96,7 +96,6 @@ struct SubmissionsView: View {
                     }
                 }
                 .padding(BoardMetrics.barPadding).boardSurface()
-                .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: response?.submissions.map(\.id))
             if loaded != nil && loaded != query { Text("当前显示上一次查询的结果").foregroundStyle(.secondary) }
             RecordStatus(loading: loading, failure: failure ?? (keysFailed ? "错题收录状态未更新" : nil),
                          timestamp: updated) { session.refresh() }
@@ -168,7 +167,6 @@ struct SubmissionsView: View {
 }
 
 private struct SubmissionRow: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
     let item: RecordSubmission
     let saved: Bool
@@ -189,27 +187,25 @@ private struct SubmissionRow: View {
             }
             Spacer()
             Text(item.submitted_at.replacingOccurrences(of: "T", with: " ")).monospacedDigit().foregroundStyle(.secondary)
-            GlassEffectContainer(spacing: 6) {
-                HStack(spacing: 6) {
-                    if let url = item.link {
-                        Button("打开原题", systemImage: "arrow.up.right") { onOpenURL(url) }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.glass)
-                            .buttonBorderShape(.circle)
-                            .help("打开原题")
-                    }
-                    Button(saved ? "查看笔记" : (keysLoaded ? "加入错题" : "错题本"), systemImage: saved ? "book" : "plus", action: onOpenMistake)
-                        .buttonStyle(.glass)
+            // Lightweight native bordered controls inside scrolling rows to avoid nested Liquid Glass GPU passes.
+            HStack(spacing: 6) {
+                if let url = item.link {
+                    Button("打开原题", systemImage: "arrow.up.right") { onOpenURL(url) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .help("打开原题")
                 }
+                Button(saved ? "查看笔记" : (keysLoaded ? "加入错题" : "错题本"), systemImage: saved ? "book" : "plus", action: onOpenMistake)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
             }
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
         .padding(.horizontal, 8)
-        .background(Color.accentColor.opacity(hovered ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.accentColor.opacity(hovered ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .controlSize(.small)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: saved)
     }
 }

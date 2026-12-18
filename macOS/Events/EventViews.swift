@@ -79,15 +79,13 @@ struct ContestsView: View {
                     if rows.isEmpty {
                         ContentUnavailableView("暂无比赛", systemImage: "calendar.badge.clock", description: Text("没有符合当前条件的比赛，试试其他筛选条件。"))
                     } else {
-                        ScrollView {
-                            LazyVStack(spacing: 0) {
-                                ForEach(rows) { row in
-                                    EventRow(contest: row, now: context.date)
-                                    Divider()
-                                }
-                            }
-                            .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: rows.map(\.id))
+                        List(rows) { row in
+                            EventRow(contest: row, now: context.date)
+                                .listRowBackground(Color.clear)
+                                .listRowInsets(EdgeInsets(top: 2, leading: 4, bottom: 2, trailing: 4))
                         }
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, BoardMetrics.cardPadding).padding(.vertical, BoardMetrics.tightSpacing).boardSurface()
@@ -104,7 +102,6 @@ struct ContestsView: View {
 
 private struct EventRow: View {
     @Environment(Session.self) private var session
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
     let contest: EventContest
     let now: Date
@@ -118,7 +115,7 @@ private struct EventRow: View {
                 Text(contest.start, style: .time).font(.headline)
             }.monospacedDigit().frame(minWidth: 70)
             VStack(alignment: .leading, spacing: 6) {
-                Text(contest.name).font(.headline).textSelection(.enabled)
+                Text(contest.name).font(.headline).lineLimit(2)
                 HStack {
                     Text(eventPlatform(contest.platform)).foregroundStyle(Color.accentColor)
                     Text("·  \(Int(contest.duration_seconds / 60)) 分钟").foregroundStyle(.secondary)
@@ -133,14 +130,21 @@ private struct EventRow: View {
                     Text("已结束").monospacedDigit().fontWeight(.medium).foregroundStyle(.secondary)
                 }
             }
+            // Lightweight native bordered control inside scrolling rows to avoid nested Liquid Glass GPU passes.
             Button("打开比赛", systemImage: "arrow.up.right") {
                 if let link = contest.link { session.openContest(link) }
-            }.buttonStyle(.glass).disabled(contest.link == nil).help(contest.link ?? "暂无比赛链接")
-        }.padding(.vertical, 16).padding(.horizontal, 8)
-        .background(Color.accentColor.opacity(hovered ? 0.08 : 0), in: .rect(cornerRadius: 12))
-        .contentShape(Rectangle()).onHover { hovered = $0 }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: hovered)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: live)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+            .disabled(contest.link == nil)
+            .help(contest.link ?? "暂无比赛链接")
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 8)
+        .background(Color.accentColor.opacity(hovered ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
     }
 }
 
@@ -282,11 +286,9 @@ struct MenuSurface: View {
     }
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            contents
-            ScrollView { contents }.frame(maxHeight: 560)
-        }
-        .frame(width: 386)
+        contents
+            .frame(width: 386)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var contents: some View {
